@@ -1,3 +1,9 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-  package="com.twiz.spen_remote">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Without it, Samsung's SDK never connects and does not say so. -->
+    <uses-permission android:name="com.samsung.android.sdk.penremote.BIND_SPEN_REMOTE" />
+
+    <queries>
+        <!-- The SDK looks up this package before it binds to its service. -->
+        <package android:name="com.samsung.android.service.aircommand" />
+    </queries>
 </manifest>

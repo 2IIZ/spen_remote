@@ -11,7 +11,7 @@ This allows Flutter apps to respond to **S Pen button presses** and **air gestur
 - Listen for **button events** (press/release).
 - Listen for **air motion gestures** (dx/dy deltas).
 
-⚠️ **Note**: Works only on Samsung devices that support S Pen Remote. On non-Samsung devices, the plugin will do nothing (safe fallback).
+⚠️ **Note**: Works only on Samsung devices that support S Pen Remote. On other Android devices, `connect` throws a `PlatformException` with the code `NOT_SUPPORTED`.
 
 ---
 
@@ -20,7 +20,7 @@ This allows Flutter apps to respond to **S Pen button presses** and **air gestur
 | Platform | Supported | Notes                                 |
 | -------- | --------- | ------------------------------------- |
 | Android  | ✅        | Samsung devices with S Pen Remote SDK |
-| iOS      | ❌        | No-op implementation (safe fallback)  |
+| iOS      | ❌        | Not supported                         |
 | Web      | ❌        | Not supported                         |
 | Desktop  | ❌        | Not supported                         |
 
@@ -34,41 +34,49 @@ Add to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  spen_remote: ^0.0.4
+  spen_remote: ^0.0.5
 ```
 
-No special Android permissions are required by the SDK itself.
+Needs Flutter 3.44 or later. There is nothing to add to your `AndroidManifest.xml`: the plugin declares the permission Samsung's SDK needs.
 
 ---
 
 ## Usage
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:spen_remote/spen_remote.dart';
 
-void sPenConnect() async {
-  try {
-    await SpenRemote.connect();
-    print('S Pen connected successfully!');
-  }
-  on PlatformException catch (e) {
-    if (e.code == 'NOT_SUPPORTED') {
-      print('S Pen is not supported on this device.');
-    } 
-  }
-
-  // Listen for events
+Future<void> connectSPen() async {
+  // Listen once, and share the events with the rest of your app.
   SpenRemote.events.listen((event) {
     if (event.type == 'button') {
-      print('Button action: ${event.action}');
-      // e.g. if action == 0 -> press down
+      print('Button action: ${event.action}'); // 0 = press, 1 = release
     } else if (event.type == 'motion') {
       print('Air motion dx=${event.dx}, dy=${event.dy}');
     }
-  });
+  }, onError: (error) => print('S Pen connection lost: $error'));
+
+  try {
+    await SpenRemote.connect();
+    print('S Pen connected successfully!');
+  } on PlatformException catch (e) {
+    print('S Pen not connected: ${e.code}');
+  } on MissingPluginException {
+    print('Not on Android.');
+  }
 }
 ```
+
+Call `SpenRemote.disconnect()` when you no longer need the pen. The plugin also releases it when Android closes the app.
+
+### Errors of `connect`
+
+| Code             | Meaning                                                              |
+| ---------------- | -------------------------------------------------------------------- |
+| `NOT_SUPPORTED`  | This device has no supported S Pen. Trying again will not help.      |
+| `CONNECT_FAILED` | The connection failed or took more than 5 seconds. You can try again. |
+| `NO_ACTIVITY`    | The app has no Android activity right now.                           |
 
 ### SPenEvent (fields)
 
@@ -104,10 +112,18 @@ Always provide a fallback to touch input for non-Samsung devices.
 Clone and run the example app:
 
 ```bash
-git clone https://github.com/yourusername/spen_remote.git
+git clone https://github.com/2IIZ/spen_remote.git
 cd spen_remote/example
 flutter pub get
 flutter run
+```
+
+Run the tests:
+
+```bash
+flutter test                                   # Dart, from the root
+cd example && flutter build apk --debug        # once, creates gradlew
+cd android && ./gradlew :spen_remote:testDebugUnitTest
 ```
 
 ---
